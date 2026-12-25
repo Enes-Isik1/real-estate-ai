@@ -4,14 +4,12 @@ import * as Sentry from "@sentry/nextjs";
 const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
-
-  // 🛡️ Hier fügen wir das größere Body-Limit für Next.js hinzu:
   experimental: {
     serverActions: {
       bodySizeLimit: "20mb",
     },
+    serverComponentsExternalPackages: ["pdfkit"],
   },
-
   async headers() {
     return [
       {
@@ -26,7 +24,6 @@ const nextConfig = {
   },
 };
 
-// Sichere Ermittlung der withSentryConfig-Funktion für alle Sentry-Versionen
 const withSentryConfig =
   Sentry.withSentryConfig ||
   Sentry.default?.withSentryConfig ||
@@ -38,11 +35,16 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
-
-  webpack: (config) => {
-    config.externals.push({
-      "@apm-js-collab/tracing-hooks": "commonjs @apm-js-collab/tracing-hooks",
-    });
+  webpack: (config, { isServer }) => {
+    config.externals = config.externals || [];
+    if (Array.isArray(config.externals)) {
+      config.externals.push({
+        "@apm-js-collab/tracing-hooks": "commonjs @apm-js-collab/tracing-hooks",
+      });
+      if (isServer) {
+        config.externals.push("pdfkit");
+      }
+    }
     return config;
   },
 });
