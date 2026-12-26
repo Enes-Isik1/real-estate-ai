@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  FileText,
 } from "lucide-react";
 
 type TabKey = "profile" | "security";
@@ -70,13 +69,6 @@ export default function DashboardSettingsPage() {
     setFeedback({ type, text });
     setTimeout(() => setFeedback(null), 5000);
   };
-
-  const footerPreview =
-    [company.trim(), fullName.trim(), phone.trim()].filter(Boolean).length > 0
-      ? `Erstellt durch ${[company.trim(), fullName.trim(), phone.trim()]
-          .filter(Boolean)
-          .join(" · ")}`
-      : "Erstellt mit DealPilot";
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,17 +303,6 @@ export default function DashboardSettingsPage() {
                 placeholder="z. B. Muster Immobilien GmbH"
                 className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
-            </div>
-
-            {/* Live-Vorschau der dynamischen PDF-Fußzeile */}
-            <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200/70 flex items-start gap-2.5">
-              <FileText className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
-              <div className="text-xs space-y-0.5">
-                <p className="font-bold text-gray-700">
-                  PDF-Fußzeile (automatisch pro Account)
-                </p>
-                <p className="text-gray-500">{footerPreview}</p>
-              </div>
             </div>
           </div>
 
