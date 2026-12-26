@@ -36,7 +36,8 @@ export default function DashboardSettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPasswords, setShowPasswords] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPasswords, setShowNewPasswords] = useState(false);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -323,31 +324,14 @@ export default function DashboardSettingsPage() {
       {activeTab === "security" && (
         <div className="bg-white border border-gray-200/70 rounded-2xl divide-y divide-gray-100">
           <form onSubmit={handlePasswordChange} className="p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="font-bold text-gray-900 text-sm">
-                  Passwort ändern
-                </h2>
-                <p className="text-xs text-gray-500">
-                  Nach dem Ändern wirst du automatisch abgemeldet und musst dich
-                  neu einloggen.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPasswords((prev) => !prev)}
-                className="text-xs font-semibold text-gray-500 hover:text-indigo-600 flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                {showPasswords ? (
-                  <>
-                    <EyeOff className="w-3.5 h-3.5" /> Verbergen
-                  </>
-                ) : (
-                  <>
-                    <Eye className="w-3.5 h-3.5" /> Anzeigen
-                  </>
-                )}
-              </button>
+            <div>
+              <h2 className="font-bold text-gray-900 text-sm">
+                Passwort ändern
+              </h2>
+              <p className="text-xs text-gray-500">
+                Nach dem Ändern wirst du automatisch abgemeldet und musst dich
+                neu einloggen.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -355,28 +339,64 @@ export default function DashboardSettingsPage() {
                 <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
                   Aktuelles Passwort
                 </label>
-                <input
-                  type={showPasswords ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Aktuelles Passwort eingeben"
-                  autoComplete="current-password"
-                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                />
+                <div className="relative">
+                  <input
+                    type={showCurrentPassword ? "text" : "password"}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Aktuelles Passwort eingeben"
+                    autoComplete="current-password"
+                    className="w-full pl-4 pr-10 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((prev) => !prev)}
+                    aria-label={
+                      showCurrentPassword
+                        ? "Aktuelles Passwort verbergen"
+                        : "Aktuelles Passwort anzeigen"
+                    }
+                    className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-indigo-600 transition-colors cursor-pointer"
+                  >
+                    {showCurrentPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
                   Neues Passwort
                 </label>
-                <input
-                  type={showPasswords ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Mind. 8 Zeichen"
-                  autoComplete="new-password"
-                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                />
+                <div className="relative">
+                  <input
+                    type={showNewPasswords ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Mind. 8 Zeichen"
+                    autoComplete="new-password"
+                    className="w-full pl-4 pr-10 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPasswords((prev) => !prev)}
+                    aria-label={
+                      showNewPasswords
+                        ? "Neue Passwörter verbergen"
+                        : "Neue Passwörter anzeigen"
+                    }
+                    className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-indigo-600 transition-colors cursor-pointer"
+                  >
+                    {showNewPasswords ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -384,7 +404,7 @@ export default function DashboardSettingsPage() {
                   Neues Passwort bestätigen
                 </label>
                 <input
-                  type={showPasswords ? "text" : "password"}
+                  type={showNewPasswords ? "text" : "password"}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Passwort wiederholen"
