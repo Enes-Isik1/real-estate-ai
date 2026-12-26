@@ -65,7 +65,7 @@ interface Deal {
     multiFactorScore?: any;
     risks?: (string | RiskItem)[];
     topRisks?: RiskItem[];
-    crossDocumentConflicts?: ConflictItem[];
+    crossDocumentConflicts?: (string | ConflictItem)[];
     nextActions?: NextActionItem[];
     negotiationPoints?: { title: string; argument: string }[];
     missingDocuments?: MissingDoc[];
@@ -717,33 +717,70 @@ export default function DealDetailPage() {
               Widersprüche zwischen Dokumenten
             </h3>
             <div className="space-y-3">
-              {deal.analysis.crossDocumentConflicts.map((conflict, i) => (
-                <div
-                  key={i}
-                  className="bg-white border border-amber-200/60 p-4 rounded-2xl space-y-2"
-                >
-                  <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                    Betroffen: {conflict.field}
-                  </span>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                    <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100">
-                      <span className="font-bold text-gray-700 block">
-                        Dokument A:
+              {deal.analysis.crossDocumentConflicts.map((conflict: any, i) => {
+                // Fall 1: Die KI liefert nur einen einfachen Text-String
+                if (typeof conflict === "string") {
+                  const colonIndex = conflict.indexOf(":");
+                  const title =
+                    colonIndex > 0
+                      ? conflict.slice(0, colonIndex).trim()
+                      : "Widerspruch";
+                  const description =
+                    colonIndex > 0
+                      ? conflict.slice(colonIndex + 1).trim()
+                      : conflict;
+
+                  return (
+                    <div
+                      key={i}
+                      className="bg-white border border-amber-200/60 p-4 rounded-2xl space-y-2"
+                    >
+                      <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        Betroffen: {title}
                       </span>
-                      <span className="text-gray-600">{conflict.sourceA}</span>
+                      <p className="text-xs text-gray-700 leading-relaxed">
+                        {description}
+                      </p>
                     </div>
-                    <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100">
-                      <span className="font-bold text-gray-700 block">
-                        Dokument B:
-                      </span>
-                      <span className="text-gray-600">{conflict.sourceB}</span>
+                  );
+                }
+
+                // Fall 2: Die KI liefert ein strukturiertes Objekt
+                return (
+                  <div
+                    key={i}
+                    className="bg-white border border-amber-200/60 p-4 rounded-2xl space-y-2"
+                  >
+                    <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                      Betroffen: {conflict.field || "Nicht angegeben"}
+                    </span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                      <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                        <span className="font-bold text-gray-700 block">
+                          Dokument A:
+                        </span>
+                        <span className="text-gray-600">
+                          {conflict.sourceA || "Nicht angegeben"}
+                        </span>
+                      </div>
+                      <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                        <span className="font-bold text-gray-700 block">
+                          Dokument B:
+                        </span>
+                        <span className="text-gray-600">
+                          {conflict.sourceB || "Nicht angegeben"}
+                        </span>
+                      </div>
                     </div>
+                    {conflict.recommendation && (
+                      <p className="text-xs text-amber-900 font-medium pt-1">
+                        💡 <strong>Empfehlung:</strong>{" "}
+                        {conflict.recommendation}
+                      </p>
+                    )}
                   </div>
-                  <p className="text-xs text-amber-900 font-medium pt-1">
-                    💡 <strong>Empfehlung:</strong> {conflict.recommendation}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
