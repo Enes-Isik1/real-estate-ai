@@ -68,7 +68,7 @@ interface Deal {
     crossDocumentConflicts?: (string | ConflictItem)[];
     nextActions?: NextActionItem[];
     negotiationPoints?: { title: string; argument: string }[];
-    missingDocuments?: MissingDoc[];
+    missingDocuments?: (string | MissingDoc)[];
     timeline?: { event: string; date: string }[];
   };
 }
@@ -320,22 +320,36 @@ export default function DealDetailPage() {
       )
       .join("");
 
-    const activeMissing = (deal.analysis?.missingDocuments || []).filter(
-      (d) => {
-        const title = d?.title || (d as any)?.name || "";
+    const activeMissing = (deal.analysis?.missingDocuments || [])
+      .map((d): MissingDoc => {
+        if (typeof d === "string") {
+          return {
+            title: d,
+            category: "required",
+            reason: "Keine Angabe",
+          };
+        }
+        return {
+          title: d?.title || d?.name || "Unbekanntes Dokument",
+          category: d?.category || "optional",
+          reason: d?.reason || "Keine Angabe",
+        };
+      })
+      .filter((d) => {
+        const title = d.title || d.name || "";
+        if (!title) return false;
         return (
           !resolvedDocs.includes(title) &&
           !(deal.files || []).some((f) =>
             f.toLowerCase().includes(title.toLowerCase().split(" ")[0]),
           )
         );
-      },
-    );
+      });
 
     const missingDocsHtml = activeMissing
       .map(
         (d) =>
-          `<li><strong>[${(d.category || "optional").toUpperCase()}] ${d?.title || (d as any)?.name || "Unbekanntes Dokument"}</strong> - ${d.reason || "Keine Angabe"}</li>`,
+          `<li><strong>[${(d.category || "optional").toUpperCase()}] ${d.title || d.name || "Unbekanntes Dokument"}</strong> - ${d.reason || "Keine Angabe"}</li>`,
       )
       .join("");
 
@@ -437,18 +451,25 @@ export default function DealDetailPage() {
         const currentMissing = updatedDealData.analysis?.missingDocuments || [];
         const newlyResolved: string[] = [...resolvedDocs];
 
-        currentMissing.forEach((doc) => {
-          const matched = newFileNames.some(
-            (fn) =>
-              fn
-                .toLowerCase()
-                .includes(doc.title.toLowerCase().split(" ")[0]) ||
-              doc.title
-                .toLowerCase()
-                .includes(fn.toLowerCase().replace(/\.[^/.]+$/, "")),
-          );
-          if (matched && !newlyResolved.includes(doc.title)) {
-            newlyResolved.push(doc.title);
+        currentMissing.forEach((doc: any) => {
+          const docTitle =
+            typeof doc === "string"
+              ? doc
+              : doc?.title || doc?.name || doc?.document || "";
+          if (!docTitle) return;
+
+          const firstWord = docTitle.toLowerCase().split(" ")[0] || "";
+          const matched = newFileNames.some((fn) => {
+            const cleanFn = fn.toLowerCase();
+            const baseName = cleanFn.replace(/\.[^/.]+$/, "");
+            return (
+              (firstWord && cleanFn.includes(firstWord)) ||
+              docTitle.toLowerCase().includes(baseName)
+            );
+          });
+
+          if (matched && !newlyResolved.includes(docTitle)) {
+            newlyResolved.push(docTitle);
           }
         });
 
@@ -514,24 +535,32 @@ export default function DealDetailPage() {
   const risksList = deal.analysis?.topRisks || deal.analysis?.risks || [];
 
   const rawMissingDocs = deal.analysis?.missingDocuments || [];
-  const filteredMissingDocs = rawMissingDocs.filter((doc) => {
-    const docTitle = doc?.title || (doc as any)?.name || "";
-    if (!docTitle || resolvedDocs.includes(docTitle)) return false;
+  const filteredMissingDocs = rawMissingDocs
+    .map((doc: any) => {
+      if (typeof doc === "string") {
+        return { title: doc, category: "required" as const, reason: "" };
+      }
+      return {
+        title: doc?.title || doc?.name || doc?.document || doc?.label || "",
+        category: doc?.category || "required",
+        reason: doc?.reason || doc?.description || "",
+      };
+    })
+    .filter((doc) => {
+      if (!doc.title || resolvedDocs.includes(doc.title)) return false;
 
-    const hasMatchingFile = (deal.files || []).some((filename) => {
-      const cleanFn = (filename || "").toLowerCase();
-      const cleanDoc = docTitle.toLowerCase();
-      const firstWord = cleanDoc.split(" ")[0] || "";
-      return (
-        cleanFn.includes(firstWord) ||
-        cleanDoc.includes(cleanFn.replace(/\.[^/.]+$/, ""))
-      );
+      const hasMatchingFile = (deal.files || []).some((filename) => {
+        const cleanFn = (filename || "").toLowerCase();
+        const cleanDoc = doc.title.toLowerCase();
+        const firstWord = cleanDoc.split(" ")[0] || "";
+        return (
+          cleanFn.includes(firstWord) ||
+          cleanDoc.includes(cleanFn.replace(/\.[^/.]+$/, ""))
+        );
+      });
+
+      return !hasMatchingFile;
     });
-
-    if (hasMatchingFile) return false;
-
-    return true;
-  });
 
   // 👇 HIER DEN FALLBACK FÜR NEXT ACTIONS EINFÜGEN:
   const derivedNextActions =
