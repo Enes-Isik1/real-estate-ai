@@ -42,6 +42,22 @@ function addBullet(doc: PDFKit.PDFDocument, text: string) {
   doc.moveDown(0.35);
 }
 
+function truncateText(value: string, maxLength: number): string {
+  const cleaned = value.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= maxLength) return cleaned;
+  return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+function buildPdfFooterText(meta?: Record<string, unknown> | null): string {
+  const parts = [meta?.company, meta?.full_name, meta?.phone]
+    .map((v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""))
+    .filter(Boolean);
+
+  if (parts.length === 0) return "Erstellt mit DealPilot";
+
+  return `Erstellt durch ${truncateText(parts.join(" · "), 85)}`;
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -64,6 +80,8 @@ export async function GET(request: Request) {
         { status: 401 },
       );
     }
+
+    const footerText = buildPdfFooterText(user.user_metadata);
 
     // Deal-Eigentümer prüfen
     const { data: deal, error: dealError } = await supabaseAdmin
@@ -392,7 +410,7 @@ export async function GET(request: Request) {
         { width: 495, lineGap: 3 },
       );
 
-    // Seitenzahlen
+    // Seitenzahlen & dynamische Kunden-Fußzeile
     const range = doc.bufferedPageRange();
 
     for (let i = range.start; i < range.start + range.count; i++) {
@@ -400,10 +418,10 @@ export async function GET(request: Request) {
 
       doc
         .font("Helvetica")
-        .fontSize(8)
+        .fontSize(7.5)
         .fillColor("#94a3b8")
         .text(
-          `DealPilot | Vertraulicher Bericht | Seite ${i + 1} von ${range.count}`,
+          `${footerText}  |  Vertraulicher Bericht  |  Seite ${i + 1} von ${range.count}`,
           50,
           790,
           { width: 495, align: "center", lineBreak: false },

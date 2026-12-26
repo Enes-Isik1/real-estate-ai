@@ -14,12 +14,16 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  FileText,
 } from "lucide-react";
+
+type TabKey = "profile" | "security";
 
 export default function DashboardSettingsPage() {
   const router = useRouter();
   const supabase = createClient();
 
+  const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -29,7 +33,7 @@ export default function DashboardSettingsPage() {
   const [company, setCompany] = useState("");
   const [phone, setPhone] = useState("");
 
-  // Passwort-Änderung (Option 1 mit Re-Auth & erzwungenem Re-Login)
+  // Passwort-Änderung (Re-Auth + erzwungener Re-Login)
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -66,6 +70,13 @@ export default function DashboardSettingsPage() {
     setFeedback({ type, text });
     setTimeout(() => setFeedback(null), 5000);
   };
+
+  const footerPreview =
+    [company.trim(), fullName.trim(), phone.trim()].filter(Boolean).length > 0
+      ? `Erstellt durch ${[company.trim(), fullName.trim(), phone.trim()]
+          .filter(Boolean)
+          .join(" · ")}`
+      : "Erstellt mit DealPilot";
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,20 +187,59 @@ export default function DashboardSettingsPage() {
   return (
     <div className="max-w-[820px] mx-auto pb-24 p-6 md:p-8 space-y-6 animate-fade-in-up">
       {/* Header */}
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-black text-gray-900 tracking-tight">
-          Einstellungen
-        </h1>
-        <p className="text-gray-500 text-sm">
-          Verwalte dein Makler-Profil, deine Firmendaten und die
-          Sicherheitseinstellungen deines Accounts.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-black text-gray-900 tracking-tight">
+            Einstellungen
+          </h1>
+          <p className="text-gray-500 text-sm">
+            Account-Daten für dein Maklerbüro und Sicherheitseinstellungen.
+          </p>
+        </div>
+        <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70 w-fit">
+          Pilot Mode v1.0
+        </span>
+      </div>
+
+      {/* 2-Tab-Navigation */}
+      <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("profile");
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === "profile"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-gray-600 hover:bg-gray-100"
+          }`}
+        >
+          <User className="w-3.5 h-3.5" />
+          Profil
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("security");
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+            activeTab === "security"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-gray-600 hover:bg-gray-100"
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          Sicherheit
+        </button>
       </div>
 
       {feedback && (
         <div
           role="alert"
-          className={`p-4 rounded-2xl border text-xs font-semibold flex items-center gap-2 ${
+          className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center gap-2 ${
             feedback.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
               : "bg-rose-50 border-rose-200 text-rose-700"
@@ -202,195 +252,197 @@ export default function DashboardSettingsPage() {
         </div>
       )}
 
-      {/* Profil & Firma */}
-      <form
-        onSubmit={handleSaveProfile}
-        className="bg-white border border-gray-200/60 rounded-3xl p-6 shadow-sm space-y-5"
-      >
-        <div className="flex items-center gap-2">
-          <User className="w-5 h-5 text-indigo-500" />
-          <h2 className="font-bold text-gray-900 text-lg">
-            Profil & Maklerbüro
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-              Login-E-Mail-Adresse
-            </label>
-            <input
-              type="email"
-              disabled
-              value={userEmail}
-              className="w-full px-4 py-3 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-xl cursor-not-allowed"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-              Vollständiger Name
-            </label>
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="z. B. Max Mustermann"
-              className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-              Telefon (optional)
-            </label>
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="z. B. +49 170 1234567"
-              className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5 text-gray-400" /> Firma /
-              Maklerbüro
-            </label>
-            <input
-              type="text"
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="z. B. Muster Immobilien GmbH"
-              className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-2"
-          >
-            <Save className="w-4 h-4" />
-            {saving ? "Speichert..." : "Einstellungen speichern"}
-          </button>
-        </div>
-      </form>
-
-      {/* Sicherheit & Passwort ändern */}
-      <div className="bg-white border border-gray-200/60 rounded-3xl p-6 shadow-sm space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-indigo-500" />
-            <h2 className="font-bold text-gray-900 text-lg">
-              Sicherheit & Sitzung
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowPasswords((prev) => !prev)}
-            className="text-xs font-semibold text-gray-500 hover:text-indigo-600 flex items-center gap-1 cursor-pointer"
-          >
-            {showPasswords ? (
-              <>
-                <EyeOff className="w-3.5 h-3.5" /> Verbergen
-              </>
-            ) : (
-              <>
-                <Eye className="w-3.5 h-3.5" /> Anzeigen
-              </>
-            )}
-          </button>
-        </div>
-
+      {/* TAB 1: PROFIL */}
+      {activeTab === "profile" && (
         <form
-          onSubmit={handlePasswordChange}
-          className="space-y-4 pb-5 border-b border-gray-100"
+          onSubmit={handleSaveProfile}
+          className="bg-white border border-gray-200/70 rounded-2xl divide-y divide-gray-100"
         >
-          <div>
-            <h3 className="font-bold text-gray-800 text-sm">Passwort ändern</h3>
-            <p className="text-xs text-gray-500">
-              Aus Sicherheitsgründen wirst du nach der Änderung automatisch
-              abgemeldet und musst dich mit deinem neuen Passwort neu anmelden.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Aktuelles Passwort
+          <div className="p-6 space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                Login-E-Mail-Adresse
               </label>
               <input
-                type={showPasswords ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Aktuelles Passwort eingeben"
-                autoComplete="current-password"
-                className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                type="email"
+                disabled
+                value={userEmail}
+                className="w-full px-4 py-2.5 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-xl cursor-not-allowed"
               />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Vollständiger Name
+                </label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="z. B. Max Mustermann"
+                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Telefon (optional)
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="z. B. +49 170 1234567"
+                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Neues Passwort
+              <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-gray-400" />
+                Firma / Maklerbüro
               </label>
               <input
-                type={showPasswords ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Mind. 8 Zeichen"
-                autoComplete="new-password"
-                className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                type="text"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="z. B. Muster Immobilien GmbH"
+                className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-                Neues Passwort bestätigen
-              </label>
-              <input
-                type={showPasswords ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Passwort wiederholen"
-                autoComplete="new-password"
-                className="w-full px-4 py-3 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-              />
+            {/* Live-Vorschau der dynamischen PDF-Fußzeile */}
+            <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200/70 flex items-start gap-2.5">
+              <FileText className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+              <div className="text-xs space-y-0.5">
+                <p className="font-bold text-gray-700">
+                  PDF-Fußzeile (automatisch pro Account)
+                </p>
+                <p className="text-gray-500">{footerPreview}</p>
+              </div>
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="px-6 py-4 flex justify-end bg-gray-50/40 rounded-b-2xl">
             <button
               type="submit"
-              disabled={changingPassword}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-2 whitespace-nowrap"
+              disabled={saving}
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
             >
-              <KeyRound className="w-4 h-4" />
-              {changingPassword ? "Wird geändert..." : "Passwort ändern"}
+              <Save className="w-4 h-4" />
+              {saving ? "Speichert..." : "Profil speichern"}
             </button>
           </div>
         </form>
+      )}
 
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h3 className="font-bold text-gray-800 text-sm">Ausloggen</h3>
-            <p className="text-xs text-gray-500">
-              Beende deine aktuelle Sitzung auf diesem Gerät.
-            </p>
+      {/* TAB 2: SICHERHEIT */}
+      {activeTab === "security" && (
+        <div className="bg-white border border-gray-200/70 rounded-2xl divide-y divide-gray-100">
+          <form onSubmit={handlePasswordChange} className="p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-gray-900 text-sm">
+                  Passwort ändern
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Nach dem Ändern wirst du automatisch abgemeldet und musst dich
+                  neu einloggen.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPasswords((prev) => !prev)}
+                className="text-xs font-semibold text-gray-500 hover:text-indigo-600 flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                {showPasswords ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" /> Verbergen
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" /> Anzeigen
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Aktuelles Passwort
+                </label>
+                <input
+                  type={showPasswords ? "text" : "password"}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Aktuelles Passwort eingeben"
+                  autoComplete="current-password"
+                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Neues Passwort
+                </label>
+                <input
+                  type={showPasswords ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mind. 8 Zeichen"
+                  autoComplete="new-password"
+                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Neues Passwort bestätigen
+                </label>
+                <input
+                  type={showPasswords ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Passwort wiederholen"
+                  autoComplete="new-password"
+                  className="w-full px-4 py-2.5 text-xs text-gray-800 bg-gray-50/50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="submit"
+                disabled={changingPassword}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap"
+              >
+                <KeyRound className="w-4 h-4" />
+                {changingPassword ? "Wird geändert..." : "Passwort ändern"}
+              </button>
+            </div>
+          </form>
+
+          <div className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h3 className="font-bold text-gray-800 text-sm">Ausloggen</h3>
+              <p className="text-xs text-gray-500">
+                Beende deine aktuelle Sitzung auf diesem Gerät.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap"
+            >
+              <LogOut className="w-4 h-4" />
+              Abmelden
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap"
-          >
-            <LogOut className="w-4 h-4" />
-            Abmelden
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
