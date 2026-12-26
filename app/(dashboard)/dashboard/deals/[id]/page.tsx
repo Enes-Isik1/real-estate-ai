@@ -581,11 +581,12 @@ export default function DealDetailPage() {
     <div className="max-w-[1000px] mx-auto pb-24 p-6 md:p-8 space-y-8 animate-fade-in-up">
       {/* Zurück-Button */}
       <button
-        onClick={() => router.push("/dashboard")}
+        type="button"
+        onClick={() => router.push("/dashboard/deals")}
         className="group flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-indigo-600 transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
-        Zurück zum Dashboard
+        Zurück zu den Deals
       </button>
 
       {/* Deal Header */}
