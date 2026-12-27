@@ -95,6 +95,9 @@ async function callGeminiWithFallback(
       `🌐 [AI-Engine] Versuche REST-Fetch (${target.apiVersion}) mit Modell: ${target.name}...`,
     );
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25_000);
+
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -102,14 +105,17 @@ async function callGeminiWithFallback(
           "Content-Type": "application/json",
         },
         body: JSON.stringify(requestBody),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         const errorText = await response.text();
         console.warn(
           `⚠️ [AI-Engine] Modell ${target.name} (${target.apiVersion}) fehlgeschlagen mit Status ${response.status}: ${errorText.substring(0, 150)}...`,
         );
-        continue; // Nächstes Modell in der Kaskade versuchen
+        continue;
       }
 
       const data = await response.json();
@@ -122,7 +128,6 @@ async function callGeminiWithFallback(
         continue;
       }
 
-      // 🛡️ Bulletproofe JSON-Extraktion & Format-Bereinigung
       let cleanedText = rawText.trim();
       const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
@@ -151,10 +156,17 @@ async function callGeminiWithFallback(
       );
       return sanitizeAnalysisOutput(parsedJson);
     } catch (error: any) {
-      console.warn(
-        `⚠️ [AI-Engine] Netzwerk-/Verbindungsfehler bei ${target.name}:`,
-        error?.message || error,
-      );
+      clearTimeout(timeoutId);
+      if (error?.name === "AbortError") {
+        console.warn(
+          `⏱️ [AI-Engine] Timeout nach 25s bei Modell ${target.name} – wechsle zum nächsten Modell.`,
+        );
+      } else {
+        console.warn(
+          `⚠️ [AI-Engine] Netzwerk-/Verbindungsfehler bei ${target.name}:`,
+          error?.message || error,
+        );
+      }
     }
   }
 

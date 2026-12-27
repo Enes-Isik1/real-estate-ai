@@ -90,7 +90,12 @@ export async function GET(
       },
     };
 
-    return NextResponse.json({ success: true, property: propertyAsset });
+    return NextResponse.json({
+      success: true,
+      property: propertyAsset,
+      status: deal.status,
+      latestAnalysis: analysis || null,
+    });
   } catch (error: any) {
     console.error("🔥 Fehler beim Laden des Deals:", error);
     return NextResponse.json(

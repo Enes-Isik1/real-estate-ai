@@ -246,6 +246,12 @@ export function AnalysisProvider({
           if (dealRes.ok) {
             const dealData = await dealRes.json();
 
+            if (dealData?.status === "Failed") {
+              throw new Error(
+                "Die Hintergrund-Analyse ist fehlgeschlagen. Bitte versuche es erneut.",
+              );
+            }
+
             if (dealData?.latestAnalysis) {
               setUploadedData({
                 success: true,
