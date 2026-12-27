@@ -33,86 +33,153 @@ export async function POST(request: NextRequest) {
 
     currentUserId = user.id;
 
-    // 2. FormData extrahieren & typensicher validieren
-    const formData = await request.formData();
-    const formTitle = formData.get("title")?.toString().trim();
-    const formClientName = formData.get("clientName")?.toString().trim();
-    const formClientEmail = formData.get("clientEmail")?.toString().trim();
-    const existingDealId = (
-      formData.get("dealId") || formData.get("existingDealId")
-    )
-      ?.toString()
-      .trim();
+    const contentType = request.headers.get("content-type") || "";
+    const bucketName = "deal-documents";
 
-    const rawFiles =
-      formData.getAll("file").length > 0
-        ? formData.getAll("file")
-        : formData.getAll("files");
-
-    const files = rawFiles.filter(
-      (item): item is File =>
-        typeof item === "object" && item !== null && "arrayBuffer" in item,
-    );
-
-    if (files.length === 0) {
-      return NextResponse.json(
-        { error: "Keine gültigen Dateien hochgeladen." },
-        { status: 400 },
-      );
-    }
+    let formTitle: string | undefined;
+    let formClientName: string | undefined;
+    let formClientEmail: string | undefined;
+    let existingDealId: string | undefined;
 
     let structuredContext = "";
     const fileNames: string[] = [];
     const allChunks: any[] = [];
-    const fileBuffers: { name: string; buffer: Buffer; type: string }[] = [];
+    const fileBuffers: {
+      name: string;
+      buffer: Buffer;
+      type: string;
+      existingStoragePath?: string;
+    }[] = [];
 
-    // 3. Paralleles PDF-Parsing über unseren neuen Enterprise PDF-Parser
-    const fileProcessingPromises = files.map(async (file) => {
-      if (file.size > MAX_FILE_SIZE) {
-        throw new Error(
-          `Datei "${file.name}" überschreitet das Limit von 10 MB.`,
+    if (contentType.includes("application/json")) {
+      // Neuer Weg: Dateien liegen bereits in Supabase Storage (kein 413-Limit)
+      const body = await request.json();
+      formTitle = body.title?.toString().trim();
+      formClientName = body.clientName?.toString().trim();
+      formClientEmail = body.clientEmail?.toString().trim();
+      existingDealId = (body.dealId || body.existingDealId)?.toString().trim();
+
+      const storageFiles: Array<{
+        storagePath: string;
+        fileName: string;
+        mimeType?: string;
+      }> = Array.isArray(body.storageFiles) ? body.storageFiles : [];
+
+      if (storageFiles.length === 0) {
+        return NextResponse.json(
+          { error: "Keine hochgeladenen Dateien übergeben." },
+          { status: 400 },
         );
       }
 
-      const arrayBuffer = await file.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const storageResults = await Promise.all(
+        storageFiles.map(async (item) => {
+          // Sicherheitsprüfung: User darf nur auf eigenen Prefix zugreifen
+          if (!item.storagePath.startsWith(`${user.id}/`)) {
+            throw new Error("Ungültiger Dateipfad.");
+          }
 
-      // Nutzt den ausgelagerten, robusten Parser
-      const parsedResult = await parsePdfBuffer(buffer, file.name);
+          const { data: blob, error: downloadError } =
+            await supabaseAdmin.storage
+              .from(bucketName)
+              .download(item.storagePath);
 
-      return {
-        name: file.name,
-        buffer,
-        type: file.type || "application/pdf",
-        rawText: parsedResult.rawText,
-        chunks: parsedResult.chunks,
-      };
-    });
+          if (downloadError || !blob) {
+            throw new Error(
+              `Datei "${item.fileName}" konnte nicht aus dem Speicher geladen werden.`,
+            );
+          }
 
-    const results = await Promise.all(fileProcessingPromises);
+          const buffer = Buffer.from(await blob.arrayBuffer());
+          const parsedResult = await parsePdfBuffer(buffer, item.fileName);
 
-    for (const result of results) {
-      if (!result) continue;
-
-      fileNames.push(result.name);
-      fileBuffers.push({
-        name: result.name,
-        buffer: result.buffer,
-        type: result.type,
-      });
-
-      // Chunks und Kontext für die KI zusammenfügen
-      result.chunks.forEach((chunk) => {
-        allChunks.push(chunk);
-        structuredContext += `[DOKUMENT: ${chunk.documentName} | SEITE ${chunk.pageNumber}]\n${chunk.text}\n\n`;
-      });
-    }
-
-    if (fileNames.length === 0) {
-      return NextResponse.json(
-        { error: "Keine verarbeitbaren PDF-Dateien gefunden." },
-        { status: 400 },
+          return {
+            name: item.fileName,
+            buffer,
+            type: item.mimeType || "application/pdf",
+            existingStoragePath: item.storagePath,
+            rawText: parsedResult.rawText,
+            chunks: parsedResult.chunks,
+          };
+        }),
       );
+
+      for (const result of storageResults) {
+        fileNames.push(result.name);
+        fileBuffers.push({
+          name: result.name,
+          buffer: result.buffer,
+          type: result.type,
+          existingStoragePath: result.existingStoragePath,
+        });
+        result.chunks.forEach((chunk) => {
+          allChunks.push(chunk);
+          structuredContext += `[DOKUMENT: ${chunk.documentName} | SEITE ${chunk.pageNumber}]\n${chunk.text}\n\n`;
+        });
+      }
+    } else {
+      // Bisheriger Weg: FormData-Upload (Fallback)
+      const formData = await request.formData();
+      formTitle = formData.get("title")?.toString().trim();
+      formClientName = formData.get("clientName")?.toString().trim();
+      formClientEmail = formData.get("clientEmail")?.toString().trim();
+      existingDealId = (
+        formData.get("dealId") || formData.get("existingDealId")
+      )
+        ?.toString()
+        .trim();
+
+      const rawFiles =
+        formData.getAll("file").length > 0
+          ? formData.getAll("file")
+          : formData.getAll("files");
+
+      const files = rawFiles.filter(
+        (item): item is File =>
+          typeof item === "object" && item !== null && "arrayBuffer" in item,
+      );
+
+      if (files.length === 0) {
+        return NextResponse.json(
+          { error: "Keine gültigen Dateien hochgeladen." },
+          { status: 400 },
+        );
+      }
+
+      const results = await Promise.all(
+        files.map(async (file) => {
+          if (file.size > MAX_FILE_SIZE) {
+            throw new Error(
+              `Datei "${file.name}" überschreitet das Limit von 10 MB.`,
+            );
+          }
+
+          const buffer = Buffer.from(await file.arrayBuffer());
+          const parsedResult = await parsePdfBuffer(buffer, file.name);
+
+          return {
+            name: file.name,
+            buffer,
+            type: file.type || "application/pdf",
+            rawText: parsedResult.rawText,
+            chunks: parsedResult.chunks,
+          };
+        }),
+      );
+
+      for (const result of results) {
+        if (!result) continue;
+        fileNames.push(result.name);
+        fileBuffers.push({
+          name: result.name,
+          buffer: result.buffer,
+          type: result.type,
+        });
+        result.chunks.forEach((chunk) => {
+          allChunks.push(chunk);
+          structuredContext += `[DOKUMENT: ${chunk.documentName} | SEITE ${chunk.pageNumber}]\n${chunk.text}\n\n`;
+        });
+      }
     }
 
     // 4. Deal-Ermittlung & DB-Eintrag
@@ -215,23 +282,29 @@ export async function POST(request: NextRequest) {
 
     // 7. Dokumente in Supabase Storage & DB verankern
     const documentInserts = [];
-    const bucketName = "deal-documents";
-
     for (const fileObj of fileBuffers) {
-      const uniqueFileName = `${dealId}/${Date.now()}_${fileObj.name}`;
-
-      const { error: storageError } = await supabaseAdmin.storage
-        .from(bucketName)
-        .upload(uniqueFileName, fileObj.buffer, {
-          contentType: fileObj.type,
-          upsert: true,
-        });
-
+      let storagePath = fileObj.existingStoragePath;
       let publicUrl = null;
-      if (!storageError) {
+
+      if (!storagePath) {
+        storagePath = `${dealId}/${Date.now()}_${fileObj.name}`;
+        const { error: storageError } = await supabaseAdmin.storage
+          .from(bucketName)
+          .upload(storagePath, fileObj.buffer, {
+            contentType: fileObj.type,
+            upsert: true,
+          });
+
+        if (!storageError) {
+          const { data: urlData } = supabaseAdmin.storage
+            .from(bucketName)
+            .getPublicUrl(storagePath);
+          publicUrl = urlData?.publicUrl || null;
+        }
+      } else {
         const { data: urlData } = supabaseAdmin.storage
           .from(bucketName)
-          .getPublicUrl(uniqueFileName);
+          .getPublicUrl(storagePath);
         publicUrl = urlData?.publicUrl || null;
       }
 
@@ -243,7 +316,7 @@ export async function POST(request: NextRequest) {
         deal_id: dealId,
         filename: fileObj.name,
         document_type: matchedDoc?.detectedType || "Sonstiges",
-        storage_path: uniqueFileName,
+        storage_path: storagePath,
         public_url: publicUrl,
         upload_date: new Date().toISOString(),
       });
@@ -333,7 +406,10 @@ export async function POST(request: NextRequest) {
           .eq("id", dealId)
           .eq("user_id", currentUserId);
       } catch (statusErr) {
-        console.error("Fehler beim Aktualisieren des Deal-Status nach Fehler:", statusErr);
+        console.error(
+          "Fehler beim Aktualisieren des Deal-Status nach Fehler:",
+          statusErr,
+        );
       }
     }
 
