@@ -86,6 +86,11 @@ export default function DealDetailPage() {
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteStatus, setDeleteStatus] = useState<
+    "idle" | "deleting" | "deleted"
+  >("idle");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Copilot States
   const [copilotMessages, setCopilotMessages] = useState<
@@ -258,9 +263,25 @@ export default function DealDetailPage() {
     );
   };
 
+  useEffect(() => {
+    if (!isDeleteModalOpen || deleteStatus === "deleted") return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && deleteStatus !== "deleting") {
+        setIsDeleteModalOpen(false);
+        setDeleteError(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isDeleteModalOpen, deleteStatus]);
+
   const handleDeleteDeal = async () => {
-    if (!confirm("Möchtest du diesen Deal wirklich unwiderruflich löschen?"))
-      return;
+    if (deleteStatus === "deleting" || deleteStatus === "deleted") return;
+
+    setDeleteStatus("deleting");
+    setDeleteError(null);
 
     try {
       const res = await fetch(`/api/deals/${dealId}`, {
@@ -273,14 +294,20 @@ export default function DealDetailPage() {
         sessionStorage.removeItem("latest_analyzed_deal");
         sessionStorage.removeItem(`resolved_docs_${dealId}`);
 
-        router.push("/dashboard");
+        setDeleteStatus("deleted");
         router.refresh();
+
+        setTimeout(() => {
+          router.push("/dashboard/deals");
+        }, 950);
       } else {
-        alert("Fehler beim Löschen: " + (data.error || "Unbekannter Fehler"));
+        setDeleteStatus("idle");
+        setDeleteError(data.error || "Unbekannter Fehler beim Löschen.");
       }
     } catch (err) {
       console.error("Lösch-Fehler:", err);
-      alert("Netzwerkfehler beim Löschen.");
+      setDeleteStatus("idle");
+      setDeleteError("Netzwerkfehler beim Löschen.");
     }
   };
 
@@ -630,9 +657,14 @@ export default function DealDetailPage() {
           </button>
 
           <button
-            onClick={handleDeleteDeal}
+            type="button"
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteStatus("idle");
+              setIsDeleteModalOpen(true);
+            }}
             title="Deal löschen"
-            className="h-full px-4 py-4 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-2xl text-xs font-bold transition-all shadow-sm cursor-pointer flex flex-col items-center justify-center gap-1.5 whitespace-nowrap"
+            className="h-full px-4 py-4 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 rounded-2xl text-xs font-bold transition-all shadow-sm cursor-pointer flex flex-col items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <Trash2 className="w-5 h-5" />
             <span>Löschen</span>
@@ -1148,6 +1180,137 @@ export default function DealDetailPage() {
           </button>
         </div>
       </div>
+      {isDeleteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-xs animate-fade-in"
+          onClick={() => {
+            if (deleteStatus === "idle") {
+              setIsDeleteModalOpen(false);
+              setDeleteError(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-deal-title"
+            className="w-full max-w-md bg-white border border-gray-200/80 rounded-3xl p-7 shadow-2xl space-y-6 animate-fade-in-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {deleteStatus === "deleted" ? (
+              <div className="py-6 flex flex-col items-center justify-center gap-4 text-center">
+                <svg
+                  viewBox="0 0 64 64"
+                  className="w-16 h-16 text-emerald-600"
+                  fill="none"
+                >
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="27"
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    className="deal-circle-anim"
+                  />
+                  <path
+                    d="M20 33.5L28.5 42L45 24"
+                    stroke="currentColor"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="deal-check-anim"
+                  />
+                </svg>
+                <p className="text-lg font-extrabold text-gray-900 tracking-tight">
+                  Gelöscht
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2 text-center">
+                  <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <h3
+                    id="delete-deal-title"
+                    className="text-xl font-black text-gray-900 tracking-tight"
+                  >
+                    Deal unwiderruflich löschen?
+                  </h3>
+                  <p className="text-xs text-gray-500 leading-relaxed">
+                    „<strong className="text-gray-800">{deal.title}</strong>“
+                    und die zugehörigen Analysedaten werden dauerhaft entfernt.
+                  </p>
+                </div>
+
+                {deleteError && (
+                  <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 text-center">
+                    {deleteError}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-3 pt-1">
+                  <button
+                    type="button"
+                    disabled={deleteStatus === "deleting"}
+                    onClick={() => {
+                      setIsDeleteModalOpen(false);
+                      setDeleteError(null);
+                    }}
+                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold border border-gray-200 bg-gray-50 text-gray-700 hover:bg-slate-200 hover:text-slate-900 hover:border-slate-300 disabled:opacity-50 transition-all cursor-pointer"
+                  >
+                    Abbrechen
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteStatus === "deleting"}
+                    onClick={handleDeleteDeal}
+                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 hover:shadow-md disabled:opacity-60 transition-all cursor-pointer"
+                  >
+                    {deleteStatus === "deleting" ? "Löscht..." : "Löschen"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <style jsx>{`
+            .deal-circle-anim {
+              stroke-dasharray: 170;
+              stroke-dashoffset: 170;
+              transform-origin: center;
+              animation:
+                dealCircleDraw 0.75s ease-out forwards,
+                dealCircleOrbit 0.9s linear 0.1s forwards;
+            }
+            .deal-check-anim {
+              stroke-dasharray: 48;
+              stroke-dashoffset: 48;
+              animation: dealCheckDraw 0.45s cubic-bezier(0.22, 1, 0.36, 1)
+                0.18s forwards;
+            }
+            @keyframes dealCircleDraw {
+              to {
+                stroke-dashoffset: 0;
+              }
+            }
+            @keyframes dealCircleOrbit {
+              0% {
+                transform: rotate(0deg);
+              }
+              100% {
+                transform: rotate(360deg);
+              }
+            }
+            @keyframes dealCheckDraw {
+              to {
+                stroke-dashoffset: 0;
+              }
+            }
+          `}</style>
+        </div>
+      )}
     </div>
   );
 }
