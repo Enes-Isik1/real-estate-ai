@@ -220,6 +220,72 @@ export default function DashboardPage() {
     return matchesSearch && deal.status === statusFilter;
   });
 
+  const sortedByScore = [...deals].sort((a, b) => b.score - a.score);
+  const topDeal = sortedByScore[0];
+
+  const urgentDeal = [...deals].sort((a, b) => {
+    const aIssues =
+      (a.analysis?.missingDocuments?.length || 0) * 2 +
+      (a.analysis?.topRisks?.length || 0) * 2 +
+      (a.status === "Missing Docs" ? 3 : 0);
+    const bIssues =
+      (b.analysis?.missingDocuments?.length || 0) * 2 +
+      (b.analysis?.topRisks?.length || 0) * 2 +
+      (b.status === "Missing Docs" ? 3 : 0);
+    if (bIssues !== aIssues) return bIssues - aIssues;
+    return a.score - b.score;
+  })[0];
+
+  const urgentMissingDoc = urgentDeal?.analysis?.missingDocuments?.[0];
+  const urgentRisk = urgentDeal?.analysis?.topRisks?.[0];
+
+  const urgentTitle = urgentMissingDoc
+    ? `Unterlage fehlt: ${urgentMissingDoc.title}`
+    : urgentRisk
+      ? `Risiko prüfen: ${urgentRisk.title}`
+      : urgentDeal?.status === "Missing Docs"
+        ? "Fehlende Unterlagen anfordern"
+        : "Prüfung abschließen";
+
+  const urgentText = urgentMissingDoc?.reason
+    ? urgentMissingDoc.reason
+    : urgentRisk?.whyItMatters
+      ? urgentRisk.whyItMatters
+      : urgentDeal
+        ? `Aktueller Score: ${urgentDeal.score}/100 – Status: ${urgentDeal.status}.`
+        : "Keine offenen Warnungen in deinen aktiven Deals.";
+
+  const topDealText = topDeal?.analysis?.executiveSummary
+    ? topDeal.analysis.executiveSummary
+    : topDeal
+      ? `Starker Lead-Score von ${topDeal.score}/100 – bereit für die nächsten Verhandlungsschritte.`
+      : "Noch keine Deals für eine Chancenbewertung vorhanden.";
+
+  const openDealFromInsight = (targetDeal?: Deal) => {
+    if (!targetDeal) return;
+    sessionStorage.setItem(
+      `deal_${targetDeal.id}`,
+      JSON.stringify({
+        id: targetDeal.id,
+        title: targetDeal.title || "Deal Details",
+        status: targetDeal.status || "Reviewing",
+        date: targetDeal.date || new Date().toLocaleDateString("de-DE"),
+        client: targetDeal.client || "Mandant",
+        email: targetDeal.email || "kontakt@dealpilot.ai",
+        score: targetDeal.score || 85,
+        files: targetDeal.files || [],
+        analysis: targetDeal.analysis || {
+          executiveSummary:
+            "Analysiertes Immobilien-Investment mit starkem Potenzial.",
+          topRisks: [],
+          negotiationPoints: [],
+          missingDocuments: [],
+        },
+      }),
+    );
+    router.push(`/dashboard/deals/${targetDeal.id}`);
+  };
+
   return (
     <div className="space-y-8 animate-fade-in">
       {showOnboarding && (
@@ -512,41 +578,50 @@ export default function DashboardPage() {
 
           <div className="mt-5 space-y-4">
             <p className="text-xs text-slate-400 leading-relaxed font-medium">
-              AI has analyzed your active deals. Action is required for a
-              high-value lead.
+              {loadingDeals
+                ? "Synchronisiere Live-Daten aus deinen aktiven Deals..."
+                : `KI-Auswertung für ${deals.length} ${deals.length === 1 ? "aktiven Deal" : "aktive Deals"}.`}
             </p>
 
-            <div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-4 space-y-2">
-              <div className="flex justify-between items-center text-[10px] font-bold text-rose-400 uppercase tracking-wider">
-                <span>Urgent Action</span>
-                <span className="text-slate-400">Lakefront Villa</span>
-              </div>
-              <h3 className="text-xs font-bold text-white">
-                Request Missing Documents
-              </h3>
-              <p className="text-[11px] text-slate-400 leading-normal">
-                Without the missing documents, the closing probability will drop
-                by{" "}
-                <span className="text-rose-400 font-bold">
-                  12% in the next 48h
-                </span>
-                .
-              </p>
-            </div>
+            {urgentDeal && (
+              <button
+                type="button"
+                onClick={() => openDealFromInsight(urgentDeal)}
+                className="w-full text-left bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/20 rounded-2xl p-4 space-y-2 transition-colors cursor-pointer"
+              >
+                <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-rose-400 uppercase tracking-wider">
+                  <span>Dringend</span>
+                  <span className="text-slate-400 truncate">
+                    {urgentDeal.title}
+                  </span>
+                </div>
+                <h3 className="text-xs font-bold text-white">{urgentTitle}</h3>
+                <p className="text-[11px] text-slate-400 leading-normal line-clamp-3">
+                  {urgentText}
+                </p>
+              </button>
+            )}
 
-            <div className="bg-indigo-500/5 border border-indigo-500/20 rounded-2xl p-4 space-y-2">
-              <div className="flex justify-between items-center text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
-                <span>Hot Opportunity</span>
-                <span className="text-slate-400">Penthouse HH</span>
-              </div>
-              <h3 className="text-xs font-bold text-white">
-                Clients financial status
-              </h3>
-              <p className="text-[11px] text-slate-400 leading-normal">
-                High engagement score detected. Customer opened the document
-                link 4 times today.
-              </p>
-            </div>
+            {topDeal && (
+              <button
+                type="button"
+                onClick={() => openDealFromInsight(topDeal)}
+                className="w-full text-left bg-indigo-500/5 hover:bg-indigo-500/10 border border-indigo-500/20 rounded-2xl p-4 space-y-2 transition-colors cursor-pointer"
+              >
+                <div className="flex justify-between items-center gap-2 text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
+                  <span>Top-Chance · Score {topDeal.score}</span>
+                  <span className="text-slate-400 truncate">
+                    {topDeal.title}
+                  </span>
+                </div>
+                <h3 className="text-xs font-bold text-white">
+                  {topDeal.client}
+                </h3>
+                <p className="text-[11px] text-slate-400 leading-normal line-clamp-3">
+                  {topDealText}
+                </p>
+              </button>
+            )}
           </div>
         </div>
       </div>
