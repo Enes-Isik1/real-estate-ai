@@ -239,7 +239,7 @@ export function AnalysisProvider({
         let jobCompleted = false;
 
         while (attempts < maxAttempts && !jobCompleted) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+          await new Promise((resolve) => setTimeout(resolve, 1500));
           attempts++;
 
           const dealRes = await fetch(`/api/deals/${data.dealId}`);
